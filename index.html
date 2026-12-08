@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drocsid — Peer-to-Peer Chat & Voice</title>
+  <!-- PeerJS via unpkg (No terminal required) -->
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <!-- Tailwind CSS via CDN for sleek styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #313338;
+      color: #dbdee1;
+      overflow: hidden;
+    }
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #2b2d31;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #1a1b1e;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #111214;
+    }
+    .server-pill {
+      transition: all 0.15s ease;
+    }
+    .server-icon:hover .server-pill {
+      height: 20px;
+    }
+    .server-icon.active .server-pill {
+      height: 40px;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .msg-enter {
+      animation: fadeIn 0.15s ease-out;
+    }
+  </style>
+</head>
+<body class="h-screen w-screen flex select-none">
+
+  <!-- 1. SERVER RAIL (Far Left) -->
+  <nav class="w-[72px] bg-[#1e1f22] flex flex-col items-center py-3 gap-2 shrink-0 z-20">
+    <!-- Drocsid Home / Active Server -->
+    <div class="relative flex items-center justify-center w-full server-icon active group cursor-pointer" title="Drocsid P2P Hub">
+      <div class="server-pill absolute left-0 w-1 bg-white rounded-r-full h-10"></div>
+      <div class="w-12 h-12 rounded-[16px] bg-[#5865f2] flex items-center justify-center text-white font-bold text-xl shadow-md transition-all">
+        <svg class="w-7 h-7" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M19.27 5.33C17.94 4.71 16.5 4.26 15 4a.09.09 0 0 0-.07.03c-.18.33-.39.76-.53 1.09a16.09 16.09 0 0 0-4.8 0c-.14-.34-.35-.76-.54-1.09-.01-.02-.04-.03-.07-.03-1.5.26-2.93.71-4.27 1.33-.01 0-.02.01-.03.02-2.72 4.07-3.47 8.03-3.1 11.95 0 .02.01.04.03.05 1.8 1.32 3.53 2.12 5.24 2.65.03.01.06 0 .07-.02.4-.55.76-1.13 1.07-1.74.02-.04 0-.08-.04-.09-.57-.22-1.11-.48-1.64-.78-.04-.02-.04-.08-.01-.11.11-.08.22-.17.33-.25.02-.02.05-.02.07-.01 3.44 1.57 7.15 1.57 10.55 0 .02-.01.05-.01.07.01.11.09.22.17.33.26.04.03.04.09-.01.11-.52.31-1.07.56-1.64.78-.04.01-.05.06-.04.09.32.61.68 1.19 1.07 1.74.03.01.06.02.09.01 1.72-.53 3.45-1.33 5.25-2.65.02-.01.03-.03.03-.05.44-4.53-.73-8.46-3.1-11.95-.01-.01-.02-.02-.04-.02zM8.52 14.91c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.84 2.12-1.89 2.12zm6.97 0c-1.03 0-1.89-.95-1.89-2.12s.84-2.12 1.89-2.12c1.06 0 1.9.96 1.89 2.12 0 1.17-.83 2.12-1.89 2.12z"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="w-8 h-[2px] bg-[#35363c] rounded-full my-1"></div>
+
+    <!-- Connect to Friend Button -->
+    <button onclick="openConnectModal()" class="w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-[#313338] hover:bg-[#23a559] text-[#23a559] hover:text-white flex items-center justify-center transition-all duration-150 cursor-pointer group" title="Connect to a Peer ID">
+      <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+      </svg>
+    </button>
+
+    <!-- Copy One-Click Invite Link Button -->
+    <button onclick="copyInviteLink()" class="w-12 h-12 rounded-[24px] hover:rounded-[16px] bg-[#313338] hover:bg-[#5865f2] text-[#b5bac1] hover:text-white flex items-center justify-center transition-all duration-150 cursor-pointer" title="Copy Shareable Invite Link">
+      <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M13.19 8.688a4.5 4.5 0 011.242 7.244l-4.5 4.5a4.5 4.5 0 01-6.364-6.364l1.757-1.757m13.35-.622l1.757-1.757a4.5 4.5 0 00-6.364-6.364l-4.5 4.5a4.5 4.5 0 001.242 7.244" />
+      </svg>
+    </button>
+  </nav>
+
+  <!-- 2. CHANNEL SIDEBAR -->
+  <aside class="w-60 bg-[#2b2d31] flex flex-col shrink-0 z-10">
+    <!-- Server Header -->
+    <header class="h-12 px-4 border-b border-[#1f2023] flex items-center justify-between shadow-sm">
+      <div class="flex items-center gap-2">
+        <span class="font-bold text-white tracking-wide text-[15px]">Drocsid P2P</span>
+        <span class="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-[#5865f2]/20 text-[#949cf7]">Saved</span>
+      </div>
+      <button onclick="copyInviteLink()" class="text-xs bg-[#5865f2] hover:bg-[#4752c4] text-white font-medium px-2 py-1 rounded transition cursor-pointer" title="Copy direct invite URL">
+        Invite Link
+      </button>
+    </header>
+
+    <!-- Persistent Peer ID Pill -->
+    <div class="mx-2 mt-3 p-2.5 rounded-lg bg-[#1e1f22] border border-[#35363c]">
+      <div class="flex items-center justify-between mb-1">
+        <span class="text-[11px] font-semibold uppercase tracking-wider text-[#949ba4]">Permanent ID</span>
+        <span id="status-badge" class="flex items-center gap-1 text-[11px] text-[#f0b232]">
+          <span class="w-2 h-2 rounded-full bg-[#f0b232] animate-pulse"></span> Connecting
+        </span>
+      </div>
+      <div class="flex items-center gap-1">
+        <code id="my-peer-id" class="text-xs text-[#dbdee1] bg-[#2b2d31] px-2 py-1 rounded truncate flex-1 select-all">loading...</code>
+        <button onclick="copyMyId()" class="p-1.5 rounded bg-[#35363c] hover:bg-[#4e5058] text-white transition cursor-pointer" title="Copy Peer ID">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+          </svg>
+        </button>
+        <button onclick="regeneratePeerId()" class="p-1.5 rounded bg-[#35363c] hover:bg-[#da373c] text-[#b5bac1] hover:text-white transition cursor-pointer" title="Generate New ID">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Channels List -->
+    <div class="flex-1 overflow-y-auto px-2 py-4 space-y-5">
+      <!-- Text Channels -->
+      <div>
+        <div class="px-2 mb-1 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[#949ba4]">
+          <span>Text Channels</span>
+        </div>
+        <div class="space-y-0.5" id="text-channel-list">
+          <button onclick="switchChannel('general')" data-channel="general" class="channel-btn w-full flex items-center justify-between px-2 py-1.5 rounded bg-[#404249] text-white font-medium text-sm transition cursor-pointer">
+            <div class="flex items-center gap-1.5 truncate">
+              <span class="text-[#80848e] text-lg leading-none">#</span>
+              <span class="truncate">general</span>
+            </div>
+            <span class="unread-dot hidden w-2 h-2 rounded-full bg-white"></span>
+          </button>
+
+          <button onclick="switchChannel('random')" data-channel="random" class="channel-btn w-full flex items-center justify-between px-2 py-1.5 rounded text-[#949ba4] hover:bg-[#35373c] hover:text-[#dbdee1] font-medium text-sm transition cursor-pointer">
+            <div class="flex items-center gap-1.5 truncate">
+              <span class="text-[#80848e] text-lg leading-none">#</span>
+              <span class="truncate">random</span>
+            </div>
+            <span class="unread-dot hidden w-2 h-2 rounded-full bg-white"></span>
+          </button>
+
+          <button onclick="switchChannel('clips')" data-channel="clips" class="channel-btn w-full flex items-center justify-between px-2 py-1.5 rounded text-[#949ba4] hover:bg-[#35373c] hover:text-[#dbdee1] font-medium text-sm transition cursor-pointer">
+            <div class="flex items-center gap-1.5 truncate">
+              <span class="text-[#80848e] text-lg leading-none">#</span>
+              <span class="truncate">clips-and-highlights</span>
+            </div>
+            <span class="unread-dot hidden w-2 h-2 rounded-full bg-white"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Voice / Video Channels -->
+      <div>
+        <div class="px-2 mb-1 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[#949ba4]">
+          <span>Voice & Video</span>
+        </div>
+        <div class="space-y-1">
+          <button onclick="joinVoiceChannel()" id="voice-channel-btn" class="w-full flex items-center justify-between px-2 py-1.5 rounded text-[#949ba4] hover:bg-[#35373c] hover:text-[#dbdee1] font-medium text-sm transition cursor-pointer">
+            <div class="flex items-center gap-2">
+              <svg class="w-4 h-4 text-[#80848e]" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M11.383 3.07904C11.009 2.92504 10.579 3.01004 10.293 3.29604L6 8.00204H3C2.45 8.00204 2 8.45304 2 9.00204V15.002C2 15.552 2.45 16.002 3 16.002H6L10.293 20.71C10.579 20.996 11.009 21.082 11.383 20.927C11.757 20.772 12 20.407 12 20.002V4.00204C12 3.59904 11.757 3.23204 11.383 3.07904ZM14 5.00195V7.00195C16.757 7.00195 19 9.24595 19 12.002C19 14.759 16.757 17.002 14 17.002V19.002C17.86 19.002 21 15.863 21 12.002C21 8.14295 17.86 5.00195 14 5.00195ZM14 9.00195V15.002C15.654 15.002 17 13.657 17 12.002C17 10.348 15.654 9.00195 14 9.00195Z"/>
+              </svg>
+              <span>Lounge</span>
+            </div>
+            <span id="voice-active-pill" class="hidden text-[10px] bg-[#23a559] text-white px-1.5 py-0.5 rounded font-bold">LIVE</span>
+          </button>
+
+          <!-- Voice Participants List -->
+          <div id="voice-participants" class="pl-6 space-y-1"></div>
+        </div>
+      </div>
+
+      <!-- Saved Friends Quick-Connect List -->
+      <div id="recent-peers-section" class="hidden">
+        <div class="px-2 mb-1 flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-[#949ba4]">
+          <span>Saved Peers</span>
+        </div>
+        <div id="recent-peers-list" class="space-y-1"></div>
+      </div>
+    </div>
+
+    <!-- Active Voice Connection Bar (Visible when in call) -->
+    <div id="voice-status-bar" class="hidden bg-[#232428] border-t border-[#1f2023] p-2.5">
+      <div class="flex items-center justify-between mb-2">
+        <div>
+          <div class="text-xs font-bold text-[#23a559] flex items-center gap-1">
+            <span class="w-2 h-2 rounded-full bg-[#23a559] animate-ping"></span>
+            Voice Connected
+          </div>
+          <div class="text-[11px] text-[#949ba4]">Lounge / WebRTC P2P</div>
+        </div>
+        <button onclick="leaveVoiceChannel()" class="p-1.5 rounded bg-[#da373c] hover:bg-[#a12828] text-white transition cursor-pointer" title="Disconnect">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 3.75L18 6m0 0l2.25 2.25M18 6l2.25-2.25M18 6l-2.25 2.25m1.5 13.5c-8.284 0-15-6.716-15-15V4.5A2.25 2.25 0 014.5 2.25h1.372c.516 0 .966.351 1.091.852l1.106 4.423c.11.44-.054.902-.417 1.173l-1.293.97a1.062 1.062 0 00-.38 1.21 12.035 12.035 0 007.143 7.143c.441.162.928-.004 1.21-.38l.97-1.293a1.125 1.125 0 011.173-.417l4.423 1.106c.5.125.852.575.852 1.091V19.5a2.25 2.25 0 01-2.25 2.25h-2.25z" />
+          </svg>
+        </button>
+      </div>
+      <div class="grid grid-cols-2 gap-1.5">
+        <button onclick="toggleMute()" id="btn-mute" class="py-1 px-2 rounded bg-[#313338] hover:bg-[#3f4147] text-xs font-medium text-white flex items-center justify-center gap-1 cursor-pointer">
+          🎙️ Mute
+        </button>
+        <button onclick="toggleCamera()" id="btn-cam" class="py-1 px-2 rounded bg-[#313338] hover:bg-[#3f4147] text-xs font-medium text-white flex items-center justify-center gap-1 cursor-pointer">
+          📷 Video
+        </button>
+      </div>
+    </div>
+
+    <!-- User Profile Footer -->
+    <div class="h-[52px] bg-[#232428] px-2 flex items-center justify-between">
+      <div onclick="openProfileModal()" class="flex items-center gap-2 p-1 rounded hover:bg-[#35373c] cursor-pointer flex-1 min-w-0 transition">
+        <div id="my-avatar" class="w-8 h-8 rounded-full bg-[#5865f2] flex items-center justify-center text-white font-bold text-sm shrink-0 relative">
+          <span id="my-avatar-letter">U</span>
+          <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#23a559] border-2 border-[#232428]"></span>
+        </div>
+        <div class="truncate">
+          <div id="my-display-name" class="text-xs font-semibold text-white truncate">User</div>
+          <div class="text-[11px] text-[#949ba4] truncate">Online • Click to edit</div>
+        </div>
+      </div>
+      <button onclick="openProfileModal()" class="p-1.5 rounded hover:bg-[#35373c] text-[#b5bac1] hover:text-white transition cursor-pointer" title="User Settings">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+          <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+        </svg>
+      </button>
+    </div>
+  </aside>
+
+  <!-- 3. MAIN CHAT & STAGE AREA -->
+  <main class="flex-1 flex flex-col bg-[#313338] min-w-0">
+    <!-- Top Channel Header -->
+    <header class="h-12 px-4 border-b border-[#1f2023] flex items-center justify-between shrink-0 shadow-sm">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="text-[#80848e] text-2xl font-light">#</span>
+        <h1 id="current-channel-title" class="font-bold text-white text-base">general</h1>
+        <span class="hidden sm:inline-block w-[1px] h-4 bg-[#3f4147] mx-2"></span>
+        <p id="current-channel-desc" class="hidden sm:block text-xs text-[#949ba4] truncate">Persistent P2P mesh chat. Your ID and messages save automatically!</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <!-- Browser Notifications Toggle Button -->
+        <button onclick="toggleNotifications()" id="notif-btn" class="text-xs bg-[#35373c] hover:bg-[#404249] text-[#b5bac1] hover:text-white font-medium px-2.5 py-1.5 rounded flex items-center gap-1.5 transition cursor-pointer" title="Enable Desktop Notifications">
+          <span id="notif-icon">🔕</span>
+          <span id="notif-label" class="hidden lg:inline">Alerts Off</span>
+        </button>
+
+        <!-- Clear Saved Messages Button -->
+        <button onclick="clearSavedMessages()" class="text-xs bg-[#35373c] hover:bg-[#da373c] text-[#b5bac1] hover:text-white font-medium px-2.5 py-1.5 rounded transition cursor-pointer" title="Clear Saved Chat History">
+          🗑️
+        </button>
+
+        <button onclick="openConnectModal()" class="text-xs bg-[#23a559] hover:bg-[#1a7f42] text-white font-semibold px-3 py-1.5 rounded transition cursor-pointer">
+          Connect Peer
+        </button>
+        <button onclick="toggleMemberSidebar()" class="text-[#b5bac1] hover:text-white transition cursor-pointer" title="Toggle Member List">
+          <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M14 8.00598C14 10.211 12.206 12.006 10 12.006C7.795 12.006 6 10.211 6 8.00598C6 5.80098 7.795 4.00598 10 4.00598C12.206 4.00598 14 5.80098 14 8.00598ZM2 19.006C2 15.473 5.29 13.006 10 13.006C14.711 13.006 18 15.473 18 19.006V20.006H2V19.006ZM14 13.006C14 13.006 15.5 13.006 17 13.006C20.5 13.006 22 15.473 22 19.006V20.006H19.5V19.006C19.5 16.5 17.8 14.3 14 13.006ZM17 11.506C18.657 11.506 20 10.163 20 8.50598C20 6.84898 18.657 5.50598 17 5.50598C16.143 5.50598 15.374 5.86898 14.828 6.44798C15.252 7.05698 15.5 7.79998 15.5 8.60598C15.5 9.65598 15.075 10.606 14.388 11.293C15.134 11.432 16.028 11.506 17 11.506Z"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Video Call Grid (Hidden unless in Voice/Video Lounge) -->
+    <div id="video-stage" class="hidden bg-[#111214] border-b border-[#1f2023] p-4">
+      <div class="flex items-center justify-between mb-3">
+        <span class="text-xs font-bold uppercase tracking-wider text-[#949ba4]">🔊 Lounge — Live Stage</span>
+        <button onclick="leaveVoiceChannel()" class="text-xs bg-[#da373c] hover:bg-[#a12828] text-white px-2.5 py-1 rounded font-medium cursor-pointer">Leave Call</button>
+      </div>
+      <div id="video-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 max-h-64 overflow-y-auto">
+        <!-- Local Video Tile -->
+        <div class="relative bg-[#1e1f22] rounded-xl overflow-hidden aspect-video flex items-center justify-center border border-[#35363c]">
+          <video id="local-video" autoplay muted playsinline class="w-full h-full object-cover hidden"></video>
+          <div id="local-video-placeholder" class="flex flex-col items-center gap-2">
+            <div class="w-14 h-14 rounded-full bg-[#5865f2] flex items-center justify-center text-white font-bold text-xl" id="local-stage-avatar">U</div>
+            <span class="text-xs text-[#dbdee1] font-medium" id="local-stage-name">You</span>
+          </div>
+          <span class="absolute bottom-2 left-2 bg-black/60 text-white text-[11px] px-2 py-0.5 rounded">You</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Messages Scroll Container -->
+    <div id="messages-container" class="flex-1 overflow-y-auto px-4 py-4 space-y-4 select-text">
+      <!-- Populated on load with welcome banner + saved messages -->
+    </div>
+
+    <!-- Typing Indicator -->
+    <div id="typing-indicator" class="h-5 px-4 text-xs text-[#949ba4] italic flex items-center gap-1.5"></div>
+
+    <!-- Message Input Box -->
+    <div class="px-4 pb-5 pt-1">
+      <div class="bg-[#383a40] rounded-lg px-3 py-2.5 flex items-center gap-3">
+        <!-- Image Upload Trigger -->
+        <label class="text-[#b5bac1] hover:text-white cursor-pointer transition shrink-0" title="Send Image">
+          <input type="file" id="image-upload" accept="image/*" class="hidden" onchange="handleImageUpload(event)" />
+          <div class="w-6 h-6 rounded-full bg-[#b5bac1] text-[#383a40] hover:bg-white flex items-center justify-center font-bold text-lg leading-none">+</div>
+        </label>
+
+        <input
+          type="text"
+          id="chat-input"
+          placeholder="Message #general (paste URLs for clickable links)"
+          autocomplete="off"
+          class="bg-transparent flex-1 text-sm text-[#dbdee1] placeholder-[#87898c] focus:outline-none"
+        />
+
+        <!-- Quick Emoji Picker Button -->
+        <div class="relative">
+          <button onclick="toggleEmojiMenu()" class="text-lg hover:scale-110 transition cursor-pointer" title="Insert Emoji">😀</button>
+          <div id="emoji-menu" class="hidden absolute bottom-10 right-0 bg-[#2b2d31] border border-[#1f2023] rounded-lg p-2 shadow-xl grid grid-cols-6 gap-1 w-52 z-30">
+            <button onclick="insertEmoji('😂')" class="hover:bg-[#404249] p-1 rounded text-lg cursor-pointer">😂</button>
+            <button onclick="insertEmoji('🔥')" class="hover:bg-[#404249] p-1 rounded text-lg cursor-pointer">🔥</button>
+            <button onclick="insertEmoji('❤️')" class="hover:bg-[#404249] p-1 rounded text-lg cursor-pointer">❤️</button>
+            <button onclick="insertEmoji('👍')" class="hover:bg-[#404249] p-1 rounded text-lg cursor-pointer">👍</button>
+            <button onclick="insertEmoji('👀')" class="hover:bg-[#404249] p-1 rounded text-lg cursor-pointer">👀</button>
+            <button onclick="insertEmoji('🎉')" class="hover:bg-[#404249] p-1 rounded text-lg cursor-pointer">🎉</button>
+            <button onclick="insertEmoji('😎')" class="hover:bg-[#404249] p-1 rounded text-lg cursor-pointer">😎</button>
+            <button onclick="insertEmoji('💀')" class="hover:bg-[#404249] p-1 rounded text-lg cursor-pointer">💀</button>
+            <button onclick="insertEmoji('🚀')" class="hover:bg-[#404249] p-1 rounded text-lg cursor-pointer">🚀</button>
+            <button onclick="insertEmoji('💯')" class="hover:bg-[#404249] p-1 rounded text-lg cursor-pointer">💯</button>
+            <button onclick="insertEmoji('🤔')" class="hover:bg-[#404249] p-1 rounded text-lg cursor-pointer">🤔</button>
+            <button onclick="insertEmoji('✨')" class="hover:bg-[#404249] p-1 rounded text-lg cursor-pointer">✨</button>
+          </div>
+        </div>
+
+        <button onclick="sendChatMessage()" class="bg-[#5865f2] hover:bg-[#4752c4] text-white text-xs font-semibold px-3 py-1.5 rounded transition cursor-pointer">
+          Send
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- 4. MEMBERS SIDEBAR (Right) -->
+  <aside id="members-sidebar" class="w-60 bg-[#2b2d31] border-l border-[#1f2023] p-4 hidden md:flex flex-col shrink-0">
+    <h3 class="text-xs font-semibold uppercase tracking-wider text-[#949ba4] mb-3">
+      Online — <span id="online-count">1</span>
+    </h3>
+    <div id="member-list" class="space-y-2 overflow-y-auto flex-1">
+      <!-- Populated dynamically -->
+    </div>
+
+    <!-- GitHub Share Card -->
+    <div class="mt-4 p-3 rounded-lg bg-[#1e1f22] text-xs text-[#949ba4] space-y-2">
+      <div class="font-semibold text-white">Share Your Room:</div>
+      <p>Your Peer ID is saved permanently in this browser. Send friends your one-click invite link:</p>
+      <button onclick="copyInviteLink()" class="w-full py-1.5 px-2 bg-[#5865f2] hover:bg-[#4752c4] text-white font-semibold rounded transition cursor-pointer">
+        Copy Invite Link
+      </button>
+    </div>
+  </aside>
+
+  <!-- CONNECT PEER MODAL -->
+  <div id="connect-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+    <div class="bg-[#313338] w-full max-w-md rounded-lg shadow-2xl border border-[#1f2023] overflow-hidden">
+      <div class="p-5">
+        <h2 class="text-xl font-bold text-white mb-1">Connect to a Friend</h2>
+        <p class="text-xs text-[#949ba4] mb-4">Paste another user's Drocsid Peer ID to join their mesh network.</p>
+
+        <label class="block text-xs font-bold uppercase text-[#b5bac1] mb-1.5">Friend's Peer ID</label>
+        <input
+          type="text"
+          id="remote-peer-input"
+          placeholder="e.g. drocsid-8f92a1b4c3d0"
+          class="w-full bg-[#1e1f22] text-white text-sm px-3 py-2.5 rounded border border-[#111214] focus:outline-none focus:border-[#5865f2] mb-4"
+        />
+
+        <div class="bg-[#2b2d31] p-3 rounded text-xs text-[#949ba4] flex items-center justify-between">
+          <span>Or send them your auto-join link:</span>
+          <button onclick="copyInviteLink()" class="text-[#00a8fc] hover:underline font-medium cursor-pointer">Copy Invite URL</button>
+        </div>
+      </div>
+      <div class="bg-[#2b2d31] px-5 py-3 flex justify-end gap-2">
+        <button onclick="closeConnectModal()" class="px-4 py-2 text-sm text-white hover:underline cursor-pointer">Cancel</button>
+        <button onclick="connectToRemotePeer()" class="px-4 py-2 text-sm bg-[#5865f2] hover:bg-[#4752c4] text-white font-medium rounded transition cursor-pointer">Connect Peer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PROFILE SETTINGS MODAL -->
+  <div id="profile-modal" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50 p-4">
+    <div class="bg-[#313338] w-full max-w-md rounded-lg shadow-2xl border border-[#1f2023] overflow-hidden">
+      <div class="p-5">
+        <h2 class="text-xl font-bold text-white mb-1">Edit Drocsid Profile</h2>
+        <p class="text-xs text-[#949ba4] mb-4">Saved automatically in your browser.</p>
+
+        <label class="block text-xs font-bold uppercase text-[#b5bac1] mb-1.5">Display Name</label>
+        <input
+          type="text"
+          id="username-input"
+          maxlength="24"
+          class="w-full bg-[#1e1f22] text-white text-sm px-3 py-2.5 rounded border border-[#111214] focus:outline-none focus:border-[#5865f2] mb-4"
+        />
+
+        <label class="block text-xs font-bold uppercase text-[#b5bac1] mb-1.5">Avatar Color</label>
+        <div class="flex gap-2" id="color-picker">
+          <button onclick="selectColor('#5865f2')" class="w-8 h-8 rounded-full bg-[#5865f2] ring-2 ring-white cursor-pointer"></button>
+          <button onclick="selectColor('#23a559')" class="w-8 h-8 rounded-full bg-[#23a559] cursor-pointer"></button>
+          <button onclick="selectColor('#da373c')" class="w-8 h-8 rounded-full bg-[#da373c] cursor-pointer"></button>
+          <button onclick="selectColor('#f0b232')" class="w-8 h-8 rounded-full bg-[#f0b232] cursor-pointer"></button>
+          <button onclick="selectColor('#eb459e')" class="w-8 h-8 rounded-full bg-[#eb459e] cursor-pointer"></button>
+          <button onclick="selectColor('#00a8fc')" class="w-8 h-8 rounded-full bg-[#00a8fc] cursor-pointer"></button>
+        </div>
+      </div>
+      <div class="bg-[#2b2d31] px-5 py-3 flex justify-end gap-2">
+        <button onclick="closeProfileModal()" class="px-4 py-2 text-sm text-white hover:underline cursor-pointer">Cancel</button>
+        <button onclick="saveProfile()" class="px-4 py-2 text-sm bg-[#23a559] hover:bg-[#1a7f42] text-white font-medium rounded transition cursor-pointer">Save Changes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST NOTIFICATION -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-[#111214] text-white text-xs font-medium px-4 py-2.5 rounded-lg shadow-lg border border-[#35363c] opacity-0 pointer-events-none transition-opacity duration-200 z-50">
+    Copied to clipboard!
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. PERSISTENT PEER ID, STORAGE & PROFILE
+    // ==========================================
+    function generateStableId() {
+      const chars = "abcdefghijklmnopqrstuvwxyz0123456789";
+      let rand = "";
+      for (let i = 0; i < 12; i++) {
+        rand += chars[Math.floor(Math.random() * chars.length)];
+      }
+      return "drocsid-" + rand;
+    }
+
+    let persistentPeerId = localStorage.getItem("drocsid_persistent_id");
+    if (!persistentPeerId) {
+      persistentPeerId = generateStableId();
+      localStorage.setItem("drocsid_persistent_id", persistentPeerId);
+    }
+
+    const randomNames = ["PixelKnight", "CyberFox", "NeonGhost", "ByteWizard", "StarDrift", "EchoWave", "NovaSpark"];
+    const defaultName = randomNames[Math.floor(Math.random() * randomNames.length)] + "#" + Math.floor(100 + Math.random() * 900);
+
+    let myProfile = {
+      id: persistentPeerId,
+      name: localStorage.getItem("drocsid_name") || defaultName,
+      color: localStorage.getItem("drocsid_color") || "#5865f2",
+      inVoice: false
+    };
+
+    let selectedTempColor = myProfile.color;
+    let currentChannel = "general";
+    let notificationsEnabled = localStorage.getItem("drocsid_notifs") === "true";
+    let unreadTotalCount = 0;
+    const basePageTitle = "Drocsid — Peer-to-Peer Chat & Voice";
+
+    const channelDescriptions = {
+      general: "Persistent P2P mesh chat. Your ID and messages save automatically!",
+      random: "Off-topic banter, memes, and shower thoughts.",
+      clips: "Drop links, screenshots, and images directly over WebRTC."
+    };
+
+    // Load saved messages from localStorage
+    const defaultChannels = { general: [], random: [], clips: [] };
+    let channelMessages = defaultChannels;
+    try {
+      const savedMsgs = JSON.parse(localStorage.getItem("drocsid_messages"));
+      if (savedMsgs && typeof savedMsgs === "object") {
+        channelMessages = { ...defaultChannels, ...savedMsgs };
+      }
+    } catch (e) {
+      console.warn("Could not parse saved messages:", e);
+    }
+
+    function persistMessagesToStorage() {
+      try {
+        // Keep last 150 messages per channel so localStorage never overflows
+        const trimmed = {};
+        for (const ch of Object.keys(channelMessages)) {
+          trimmed[ch] = (channelMessages[ch] || []).slice(-150);
+        }
+        localStorage.setItem("drocsid_messages", JSON.stringify(trimmed));
+      } catch (e) {
+        console.warn("Storage quota reached:", e);
+      }
+    }
+
+    // Load recent saved friends for 1-click reconnect
+    let savedPeers = {};
+    try {
+      savedPeers = JSON.parse(localStorage.getItem("drocsid_saved_peers")) || {};
+    } catch (e) {
+      savedPeers = {};
+    }
+
+    function saveRecentPeer(profile) {
+      if (!profile || !profile.id || profile.id === myProfile.id) return;
+      savedPeers[profile.id] = { id: profile.id, name: profile.name, color: profile.color };
+      localStorage.setItem("drocsid_saved_peers", JSON.stringify(savedPeers));
+      renderSavedPeers();
+    }
+
+    function renderSavedPeers() {
+      const section = document.getElementById("recent-peers-section");
+      const list = document.getElementById("recent-peers-list");
+      const entries = Object.values(savedPeers);
+      if (entries.length === 0) {
+        section.classList.add("hidden");
+        return;
+      }
+      section.classList.remove("hidden");
+      list.innerHTML = entries
+        .map((p) => {
+          const isOnline = !!connections[p.id];
+          return `
+            <div class="flex items-center justify-between px-2 py-1 rounded hover:bg-[#35373c] text-xs group">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="w-2 h-2 rounded-full ${isOnline ? "bg-[#23a559]" : "bg-[#80848e]"} shrink-0"></span>
+                <span class="truncate text-[#dbdee1]">${escapeHtml(p.name)}</span>
+              </div>
+              ${
+                isOnline
+                  ? `<span class="text-[10px] text-[#23a559]">Active</span>`
+                  : `<button onclick="connectToRemotePeer('${p.id}')" class="text-[10px] bg-[#5865f2] hover:bg-[#4752c4] text-white px-1.5 py-0.5 rounded cursor-pointer">Join</button>`
+              }
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    const connections = {};
+    const peerProfiles = {};
+    const mediaCalls = {};
+
+    let localStream = null;
+    let isMuted = false;
+    let isCameraOn = false;
+    let typingTimeout = null;
+
+    function renderMyProfile() {
+      document.getElementById("my-display-name").textContent = myProfile.name;
+      document.getElementById("my-avatar-letter").textContent = myProfile.name.charAt(0).toUpperCase();
+      document.getElementById("my-avatar").style.backgroundColor = myProfile.color;
+      document.getElementById("local-stage-avatar").textContent = myProfile.name.charAt(0).toUpperCase();
+      document.getElementById("local-stage-avatar").style.backgroundColor = myProfile.color;
+      document.getElementById("local-stage-name").textContent = myProfile.name;
+      renderMemberList();
+    }
+    renderMyProfile();
+    renderSavedPeers();
+
+    // ==========================================
+    // 2. BROWSER NOTIFICATIONS & UNREAD BADGE
+    // ==========================================
+    function updateNotificationButtonUI() {
+      const btn = document.getElementById("notif-btn");
+      const icon = document.getElementById("notif-icon");
+      const label = document.getElementById("notif-label");
+
+      if ("Notification" in window && Notification.permission === "granted" && notificationsEnabled) {
+        icon.textContent = "🔔";
+        label.textContent = "Alerts On";
+        btn.className = "text-xs bg-[#5865f2]/20 border border-[#5865f2]/50 text-white font-medium px-2.5 py-1.5 rounded flex items-center gap-1.5 transition cursor-pointer";
+      } else {
+        icon.textContent = "🔕";
+        label.textContent = "Alerts Off";
+        btn.className = "text-xs bg-[#35373c] hover:bg-[#404249] text-[#b5bac1] hover:text-white font-medium px-2.5 py-1.5 rounded flex items-center gap-1.5 transition cursor-pointer";
+      }
+    }
+
+    async function toggleNotifications() {
+      if (!("Notification" in window)) {
+        return showToast("Your browser does not support desktop notifications.");
+      }
+
+      if (Notification.permission === "denied") {
+        return showToast("Notifications are blocked in your browser site settings.");
+      }
+
+      if (Notification.permission !== "granted") {
+        const permission = await Notification.requestPermission();
+        if (permission === "granted") {
+          notificationsEnabled = true;
+          localStorage.setItem("drocsid_notifs", "true");
+          showToast("Desktop notifications enabled!");
+        } else {
+          showToast("Notification permission declined.");
+        }
+      } else {
+        notificationsEnabled = !notificationsEnabled;
+        localStorage.setItem("drocsid_notifs", notificationsEnabled ? "true" : "false");
+        showToast(notificationsEnabled ? "Desktop notifications enabled!" : "Desktop notifications muted.");
+      }
+      updateNotificationButtonUI();
+    }
+
+    function triggerDesktopNotification(title, body, channelToOpen = null) {
+      if (document.hidden) {
+        unreadTotalCount++;
+        document.title = `(${unreadTotalCount}) ${basePageTitle}`;
+      }
+
+      if (
+        "Notification" in window &&
+        Notification.permission === "granted" &&
+        notificationsEnabled &&
+        document.hidden
+      ) {
+        const notif = new Notification(title, {
+          body: body,
+          tag: "drocsid-msg"
+        });
+        notif.onclick = () => {
+          window.focus();
+          if (channelToOpen) switchChannel(channelToOpen);
+          notif.close();
+        };
+      }
+    }
+
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        unreadTotalCount = 0;
+        document.title = basePageTitle;
+      }
+    });
+
+    updateNotificationButtonUI();
+
+    // ==========================================
+    // 3. PEERJS INITIALIZATION WITH SAVED ID
+    // ==========================================
+    let peer = null;
+
+    function initPeer(requestedId) {
+      if (peer && !peer.destroyed) {
+        peer.destroy();
+      }
+
+      peer = new Peer(requestedId);
+
+      peer.on("open", (id) => {
+        myProfile.id = id;
+        localStorage.setItem("drocsid_persistent_id", id);
+        document.getElementById("my-peer-id").textContent = id;
+        const badge = document.getElementById("status-badge");
+        badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-[#23a559]"></span> Online`;
+        badge.className = "flex items-center gap-1 text-[11px] text-[#23a559]";
+        renderMemberList();
+
+        // Check if user opened an invite URL (?join=PEER_ID)
+        const urlParams = new URLSearchParams(window.location.search);
+        const joinId = urlParams.get("join");
+        if (joinId && joinId !== id && !connections[joinId]) {
+          connectToRemotePeer(joinId);
+          // Clean the ?join= parameter from URL bar without reloading
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      });
+
+      peer.on("error", (err) => {
+        console.error("PeerJS Error:", err);
+        if (err.type === "unavailable-id") {
+          // If another open tab already holds this saved ID, claim a temporary session ID
+          showToast("Saved ID already open in another tab — assigning temporary tab ID.");
+          initPeer(generateStableId());
+        } else {
+          showToast("Connection notice: " + err.type);
+        }
+      });
+
+      peer.on("connection", (conn) => {
+        setupDataConnection(conn);
+      });
+
+      peer.on("call", async (call) => {
+        try {
+          if (!localStream) {
+            localStream = await getMediaStream(false);
+          }
+          call.answer(localStream);
+          setupMediaCall(call);
+        } catch (e) {
+          console.warn("Could not answer call with media:", e);
+        }
+      });
+    }
+
+    initPeer(persistentPeerId);
+
+    function regeneratePeerId() {
+      if (!confirm("Generate a new permanent Peer ID? Friends will need your new ID or invite link to connect.")) return;
+      const newId = generateStableId();
+      persistentPeerId = newId;
+      localStorage.setItem("drocsid_persistent_id", newId);
+      initPeer(newId);
+      showToast("Generated new permanent ID!");
+    }
+
+    function connectToRemotePeer(targetIdParam) {
+      const input = document.getElementById("remote-peer-input");
+      const targetId = (targetIdParam || input.value).trim();
+
+      if (!targetId) return showToast("Please enter a valid Peer ID");
+      if (targetId === myProfile.id) return showToast("You cannot connect to yourself!");
+      if (connections[targetId]) {
+        closeConnectModal();
+        return showToast("Already connected to this peer!");
+      }
+
+      const conn = peer.connect(targetId, { reliable: true });
+      setupDataConnection(conn);
+      input.value = "";
+      closeConnectModal();
+      showToast("Connecting to peer...");
+    }
+
+    function setupDataConnection(conn) {
+      conn.on("open", () => {
+        connections[conn.peer] = conn;
+
+        // Send profile, known peers, and recent saved chat history for sync
+        const recentHistory = {};
+        for (const ch of Object.keys(channelMessages)) {
+          recentHistory[ch] = (channelMessages[ch] || []).filter((m) => !m.system).slice(-40);
+        }
+
+        conn.send({
+          type: "handshake",
+          profile: myProfile,
+          knownPeers: Object.keys(connections),
+          history: recentHistory
+        });
+
+        renderMemberList();
+        renderSavedPeers();
+      });
+
+      conn.on("data", (payload) => {
+        handleIncomingPayload(conn.peer, payload);
+      });
+
+      conn.on("close", () => {
+        const leftName = peerProfiles[conn.peer]?.name || "A peer";
+        delete connections[conn.peer];
+        delete peerProfiles[conn.peer];
+        removeRemoteVideo(conn.peer);
+        renderMemberList();
+        renderSavedPeers();
+        renderVoiceParticipants();
+        addSystemMessage("general", `${leftName} disconnected.`);
+      });
+    }
+
+    function handleIncomingPayload(senderId, payload) {
+      switch (payload.type) {
+        case "handshake":
+          const isNew = !peerProfiles[senderId];
+          peerProfiles[senderId] = payload.profile;
+          saveRecentPeer(payload.profile);
+          renderMemberList();
+          renderVoiceParticipants();
+
+          // Merge any missed history from connected peer
+          if (payload.history && typeof payload.history === "object") {
+            let addedAny = false;
+            for (const ch of Object.keys(payload.history)) {
+              if (!channelMessages[ch]) channelMessages[ch] = [];
+              const existingIds = new Set(channelMessages[ch].map((m) => m.id));
+              (payload.history[ch] || []).forEach((histMsg) => {
+                if (!existingIds.has(histMsg.id)) {
+                  channelMessages[ch].push(histMsg);
+                  addedAny = true;
+                }
+              });
+              channelMessages[ch].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+            }
+            if (addedAny) {
+              persistMessagesToStorage();
+              switchChannel(currentChannel);
+            }
+          }
+
+          if (isNew) {
+            addSystemMessage("general", `${payload.profile.name} joined the Drocsid mesh!`);
+            triggerDesktopNotification("Drocsid — Peer Joined", `${payload.profile.name} connected to your mesh.`, "general");
+
+            if (Array.isArray(payload.knownPeers)) {
+              payload.knownPeers.forEach((otherId) => {
+                if (otherId !== myProfile.id && !connections[otherId]) {
+                  connectToRemotePeer(otherId);
+                }
+              });
+            }
+            if (myProfile.inVoice && localStream) {
+              const call = peer.call(senderId, localStream);
+              setupMediaCall(call);
+            }
+          }
+          break;
+
+        case "profile-update":
+          peerProfiles[senderId] = payload.profile;
+          saveRecentPeer(payload.profile);
+          renderMemberList();
+          renderVoiceParticipants();
+          break;
+
+        case "chat":
+          receiveChatMessage(payload.message, true);
+          break;
+
+        case "reaction":
+          applyReaction(payload.channel, payload.msgId, payload.emoji, senderId);
+          break;
+
+        case "typing":
+          showRemoteTyping(payload.name, payload.channel);
+          break;
+      }
+    }
+
+    function broadcast(payload) {
+      Object.values(connections).forEach((conn) => {
+        if (conn.open) {
+          conn.send(payload);
+        }
+      });
+    }
+
+    // ==========================================
+    // 4. CHAT, CLICKABLE LINKS & SAVED HISTORY
+    // ==========================================
+    const chatInput = document.getElementById("chat-input");
+
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        sendChatMessage();
+      } else {
+        broadcast({ type: "typing", name: myProfile.name, channel: currentChannel });
+      }
+    });
+
+    function sendChatMessage(imageDataUrl = null) {
+      const text = chatInput.value.trim();
+      if (!text && !imageDataUrl) return;
+
+      const now = Date.now();
+      const msg = {
+        id: now + "-" + Math.random().toString(36).slice(2, 7),
+        createdAt: now,
+        channel: currentChannel,
+        senderId: myProfile.id,
+        senderName: myProfile.name,
+        senderColor: myProfile.color,
+        text: text,
+        image: imageDataUrl,
+        timestamp: new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+        reactions: {}
+      };
+
+      chatInput.value = "";
+      receiveChatMessage(msg, false);
+      broadcast({ type: "chat", message: msg });
+    }
+
+    function receiveChatMessage(msg, isRemote = false) {
+      if (!channelMessages[msg.channel]) channelMessages[msg.channel] = [];
+      // Prevent duplicates
+      if (channelMessages[msg.channel].some((m) => m.id === msg.id)) return;
+
+      channelMessages[msg.channel].push(msg);
+      persistMessagesToStorage();
+
+      if (msg.channel === currentChannel) {
+        appendMessageToDOM(msg);
+      } else {
+        const btn = document.querySelector(`[data-channel="${msg.channel}"] .unread-dot`);
+        if (btn) btn.classList.remove("hidden");
+      }
+
+      if (isRemote) {
+        const previewText = msg.text ? msg.text : "Sent an image";
+        triggerDesktopNotification(
+          `${msg.senderName} in #${msg.channel}`,
+          previewText,
+          msg.channel
+        );
+      }
+    }
+
+    function addSystemMessage(channel, text) {
+      const now = Date.now();
+      const sysMsg = {
+        id: "sys-" + now,
+        createdAt: now,
+        channel,
+        system: true,
+        text,
+        timestamp: new Date(now).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+      };
+      channelMessages[channel].push(sysMsg);
+      if (channel === currentChannel) appendMessageToDOM(sysMsg);
+    }
+
+    function clearSavedMessages() {
+      if (!confirm(`Clear saved chat history in #${currentChannel}?`)) return;
+      channelMessages[currentChannel] = [];
+      persistMessagesToStorage();
+      switchChannel(currentChannel);
+      showToast(`Cleared #${currentChannel} history`);
+    }
+
+    function formatMessageWithLinks(rawText) {
+      const escaped = escapeHtml(rawText);
+      const urlRegex = /((https?:\/\/|www\.)[^\s<]+)/gi;
+      return escaped.replace(urlRegex, (match) => {
+        const href = match.startsWith("http") ? match : "https://" + match;
+        return `<a href="${href}" target="_blank" rel="noopener noreferrer" class="text-[#00a8fc] hover:underline break-all inline-flex items-center gap-0.5">${match}<svg class="w-3 h-3 inline shrink-0 opacity-80" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg></a>`;
+      });
+    }
+
+    function appendMessageToDOM(msg) {
+      const container = document.getElementById("messages-container");
+      const wrapper = document.createElement("div");
+      wrapper.id = "msg-" + msg.id;
+      wrapper.className = "msg-enter group hover:bg-[#2e3035] -mx-4 px-4 py-1.5 rounded transition relative";
+
+      if (msg.system) {
+        wrapper.innerHTML = `
+          <div class="flex items-center gap-2 text-xs text-[#949ba4]">
+            <span class="text-[#23a559] font-bold">→</span>
+            <span>${escapeHtml(msg.text)}</span>
+            <span class="text-[10px] text-[#72767d]">${msg.timestamp}</span>
+          </div>
+        `;
+      } else {
+        const initial = (msg.senderName || "U").charAt(0).toUpperCase();
+        const imageHtml = msg.image
+          ? `<img src="${msg.image}" class="mt-2 max-w-xs max-h-64 rounded-lg border border-[#1f2023] cursor-pointer" onclick="window.open(this.src)" />`
+          : "";
+
+        wrapper.innerHTML = `
+          <div class="flex items-start gap-3">
+            <div class="w-10 h-10 rounded-full flex items-center justify-center text-white font-bold text-base shrink-0 mt-0.5" style="background-color: ${msg.senderColor || '#5865f2'}">
+              ${initial}
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="flex items-baseline gap-2">
+                <span class="font-semibold text-white text-sm hover:underline cursor-pointer">${escapeHtml(msg.senderName)}</span>
+                <span class="text-[11px] text-[#949ba4]">${msg.timestamp}</span>
+              </div>
+              ${msg.text ? `<p class="text-sm text-[#dbdee1] break-words whitespace-pre-wrap mt-0.5">${formatMessageWithLinks(msg.text)}</p>` : ""}
+              ${imageHtml}
+              <div class="reactions-bar flex flex-wrap gap-1 mt-1.5" id="reactions-${msg.id}"></div>
+            </div>
+          </div>
+          <!-- Hover Reaction Quick-Bar -->
+          <div class="hidden group-hover:flex items-center gap-1 absolute -top-3 right-4 bg-[#313338] border border-[#1f2023] rounded-md px-1.5 py-0.5 shadow-md">
+            <button onclick="toggleReaction('${msg.channel}', '${msg.id}', '👍')" class="hover:bg-[#404249] px-1 rounded text-sm cursor-pointer">👍</button>
+            <button onclick="toggleReaction('${msg.channel}', '${msg.id}', '❤️')" class="hover:bg-[#404249] px-1 rounded text-sm cursor-pointer">❤️</button>
+            <button onclick="toggleReaction('${msg.channel}', '${msg.id}', '😂')" class="hover:bg-[#404249] px-1 rounded text-sm cursor-pointer">😂</button>
+            <button onclick="toggleReaction('${msg.channel}', '${msg.id}', '🔥')" class="hover:bg-[#404249] px-1 rounded text-sm cursor-pointer">🔥</button>
+          </div>
+        `;
+      }
+
+      container.appendChild(wrapper);
+      if (!msg.system) renderReactionsForMessage(msg);
+      container.scrollTop = container.scrollHeight;
+    }
+
+    function toggleReaction(channel, msgId, emoji) {
+      applyReaction(channel, msgId, emoji, myProfile.id);
+      broadcast({ type: "reaction", channel, msgId, emoji });
+    }
+
+    function applyReaction(channel, msgId, emoji, userId) {
+      const msg = (channelMessages[channel] || []).find((m) => m.id === msgId);
+      if (!msg) return;
+      if (!msg.reactions[emoji]) msg.reactions[emoji] = [];
+
+      const idx = msg.reactions[emoji].indexOf(userId);
+      if (idx === -1) {
+        msg.reactions[emoji].push(userId);
+      } else {
+        msg.reactions[emoji].splice(idx, 1);
+        if (msg.reactions[emoji].length === 0) delete msg.reactions[emoji];
+      }
+
+      persistMessagesToStorage();
+
+      if (channel === currentChannel) {
+        renderReactionsForMessage(msg);
+      }
+    }
+
+    function renderReactionsForMessage(msg) {
+      const bar = document.getElementById("reactions-" + msg.id);
+      if (!bar) return;
+      bar.innerHTML = "";
+
+      Object.entries(msg.reactions || {}).forEach(([emoji, users]) => {
+        const active = users.includes(myProfile.id);
+        const pill = document.createElement("button");
+        pill.onclick = () => toggleReaction(msg.channel, msg.id, emoji);
+        pill.className = `flex items-center gap-1 px-2 py-0.5 rounded-md text-xs border transition cursor-pointer ${
+          active
+            ? "bg-[#5865f2]/20 border-[#5865f2] text-white"
+            : "bg-[#2b2d31] border-transparent text-[#b5bac1] hover:border-[#4e5058]"
+        }`;
+        pill.innerHTML = `<span>${emoji}</span><span class="font-semibold">${users.length}</span>`;
+        bar.appendChild(pill);
+      });
+    }
+
+    function showRemoteTyping(name, channel) {
+      if (channel !== currentChannel) return;
+      const el = document.getElementById("typing-indicator");
+      el.innerHTML = `<span class="font-semibold text-[#dbdee1]">${escapeHtml(name)}</span> is typing...`;
+      clearTimeout(typingTimeout);
+      typingTimeout = setTimeout(() => {
+        el.innerHTML = "";
+      }, 2000);
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (file.size > 1.5 * 1024 * 1024) {
+        showToast("Please choose an image under 1.5MB for fast P2P transfer.");
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        sendChatMessage(reader.result);
+      };
+      reader.readAsDataURL(file);
+      event.target.value = "";
+    }
+
+    // ==========================================
+    // 5. CHANNEL SWITCHING & UI CONTROLS
+    // ==========================================
+    function switchChannel(channelName) {
+      currentChannel = channelName;
+
+      document.querySelectorAll(".channel-btn").forEach((btn) => {
+        const isTarget = btn.dataset.channel === channelName;
+        btn.className = isTarget
+          ? "channel-btn w-full flex items-center justify-between px-2 py-1.5 rounded bg-[#404249] text-white font-medium text-sm transition cursor-pointer"
+          : "channel-btn w-full flex items-center justify-between px-2 py-1.5 rounded text-[#949ba4] hover:bg-[#35373c] hover:text-[#dbdee1] font-medium text-sm transition cursor-pointer";
+        if (isTarget) {
+          const dot = btn.querySelector(".unread-dot");
+          if (dot) dot.classList.add("hidden");
+        }
+      });
+
+      document.getElementById("current-channel-title").textContent = channelName;
+      document.getElementById("current-channel-desc").textContent = channelDescriptions[channelName] || "";
+      document.getElementById("chat-input").placeholder = `Message #${channelName} (paste URLs for clickable links)`;
+
+      const container = document.getElementById("messages-container");
+      container.innerHTML = `
+        <div class="pt-4 pb-6 border-b border-[#3f4147]">
+          <div class="w-16 h-16 rounded-full bg-[#41434a] flex items-center justify-center text-white text-4xl font-light mb-3">#</div>
+          <h2 class="text-3xl font-bold text-white mb-1">Welcome to #${channelName}!</h2>
+          <p class="text-sm text-[#949ba4]">${channelDescriptions[channelName] || "Peer-to-peer channel."}</p>
+        </div>
+      `;
+      (channelMessages[channelName] || []).forEach(appendMessageToDOM);
+    }
+
+    // Render initial saved messages on page load
+    switchChannel("general");
+
+    function renderMemberList() {
+      const list = document.getElementById("member-list");
+      const allMembers = [myProfile, ...Object.values(peerProfiles)];
+      document.getElementById("online-count").textContent = allMembers.length;
+
+      list.innerHTML = allMembers
+        .map((member) => {
+          const isMe = member.id === myProfile.id;
+          const initial = (member.name || "U").charAt(0).toUpperCase();
+          return `
+            <div class="flex items-center gap-2.5 px-2 py-1.5 rounded hover:bg-[#35373c] transition">
+              <div class="w-8 h-8 rounded-full flex items-center justify-center text-white font-bold text-xs relative shrink-0" style="background-color: ${member.color || '#5865f2'}">
+                ${initial}
+                <span class="absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-[#23a559] border-2 border-[#2b2d31]"></span>
+              </div>
+              <div class="min-w-0 flex-1">
+                <div class="text-sm font-medium text-[#dbdee1] truncate">
+                  ${escapeHtml(member.name)} ${isMe ? '<span class="text-[10px] text-[#949ba4]">(You)</span>' : ""}
+                </div>
+                <div class="text-[10px] text-[#949ba4] truncate">
+                  ${member.inVoice ? "🔊 In Lounge" : "Connected P2P"}
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    // ==========================================
+    // 6. VOICE & VIDEO CALLING (WebRTC Media)
+    // ==========================================
+    async function getMediaStream(withVideo = false) {
+      return await navigator.mediaDevices.getUserMedia({
+        audio: true,
+        video: withVideo
+      });
+    }
+
+    async function joinVoiceChannel() {
+      if (myProfile.inVoice) return;
+      try {
+        localStream = await getMediaStream(false);
+        myProfile.inVoice = true;
+        isMuted = false;
+        isCameraOn = false;
+
+        document.getElementById("voice-status-bar").classList.remove("hidden");
+        document.getElementById("video-stage").classList.remove("hidden");
+        document.getElementById("voice-active-pill").classList.remove("hidden");
+
+        broadcast({ type: "profile-update", profile: myProfile });
+        renderMemberList();
+        renderVoiceParticipants();
+
+        Object.keys(connections).forEach((peerId) => {
+          const call = peer.call(peerId, localStream);
+          setupMediaCall(call);
+        });
+
+        showToast("Joined Voice Lounge!");
+      } catch (err) {
+        console.error(err);
+        showToast("Microphone access denied or requires HTTPS.");
+      }
+    }
+
+    function leaveVoiceChannel() {
+      myProfile.inVoice = false;
+      if (localStream) {
+        localStream.getTracks().forEach((t) => t.stop());
+        localStream = null;
+      }
+      Object.values(mediaCalls).forEach((call) => call.close());
+      for (const k in mediaCalls) delete mediaCalls[k];
+
+      document.getElementById("local-video").classList.add("hidden");
+      document.getElementById("local-video-placeholder").classList.remove("hidden");
+      document.getElementById("voice-status-bar").classList.add("hidden");
+      document.getElementById("video-stage").classList.add("hidden");
+      document.getElementById("voice-active-pill").classList.add("hidden");
+
+      document.querySelectorAll(".remote-video-tile").forEach((el) => el.remove());
+
+      broadcast({ type: "profile-update", profile: myProfile });
+      renderMemberList();
+      renderVoiceParticipants();
+    }
+
+    function setupMediaCall(call) {
+      mediaCalls[call.peer] = call;
+      call.on("stream", (remoteStream) => {
+        addOrUpdateRemoteVideo(call.peer, remoteStream);
+      });
+      call.on("close", () => {
+        removeRemoteVideo(call.peer);
+      });
+    }
+
+    function addOrUpdateRemoteVideo(peerId, stream) {
+      document.getElementById("video-stage").classList.remove("hidden");
+      const grid = document.getElementById("video-grid");
+      let tile = document.getElementById("video-tile-" + peerId);
+      const profile = peerProfiles[peerId] || { name: "Peer", color: "#23a559" };
+
+      if (!tile) {
+        tile = document.createElement("div");
+        tile.id = "video-tile-" + peerId;
+        tile.className = "remote-video-tile relative bg-[#1e1f22] rounded-xl overflow-hidden aspect-video flex items-center justify-center border border-[#35363c]";
+        tile.innerHTML = `
+          <video autoplay playsinline class="w-full h-full object-cover"></video>
+          <span class="absolute bottom-2 left-2 bg-black/60 text-white text-[11px] px-2 py-0.5 rounded">${escapeHtml(profile.name)}</span>
+        `;
+        grid.appendChild(tile);
+      }
+
+      const videoEl = tile.querySelector("video");
+      videoEl.srcObject = stream;
+    }
+
+    function removeRemoteVideo(peerId) {
+      const tile = document.getElementById("video-tile-" + peerId);
+      if (tile) tile.remove();
+    }
+
+    function toggleMute() {
+      if (!localStream) return;
+      isMuted = !isMuted;
+      localStream.getAudioTracks().forEach((track) => (track.enabled = !isMuted));
+      const btn = document.getElementById("btn-mute");
+      btn.textContent = isMuted ? "🔇 Unmute" : "🎙️ Mute";
+      btn.classList.toggle("bg-[#da373c]", isMuted);
+    }
+
+    async function toggleCamera() {
+      if (!myProfile.inVoice) return;
+      try {
+        if (!isCameraOn) {
+          const camStream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+          if (localStream) localStream.getTracks().forEach((t) => t.stop());
+          localStream = camStream;
+          localStream.getAudioTracks().forEach((t) => (t.enabled = !isMuted));
+
+          const localVid = document.getElementById("local-video");
+          localVid.srcObject = localStream;
+          localVid.classList.remove("hidden");
+          document.getElementById("local-video-placeholder").classList.add("hidden");
+
+          Object.keys(connections).forEach((peerId) => {
+            const call = peer.call(peerId, localStream);
+            setupMediaCall(call);
+          });
+
+          isCameraOn = true;
+          document.getElementById("btn-cam").classList.add("bg-[#23a559]");
+        } else {
+          localStream.getVideoTracks().forEach((t) => t.stop());
+          document.getElementById("local-video").classList.add("hidden");
+          document.getElementById("local-video-placeholder").classList.remove("hidden");
+          isCameraOn = false;
+          document.getElementById("btn-cam").classList.remove("bg-[#23a559]");
+        }
+      } catch (err) {
+        showToast("Camera unavailable or blocked by browser.");
+      }
+    }
+
+    function renderVoiceParticipants() {
+      const container = document.getElementById("voice-participants");
+      const inVoiceMembers = [myProfile, ...Object.values(peerProfiles)].filter((m) => m.inVoice);
+      container.innerHTML = inVoiceMembers
+        .map(
+          (m) => `
+          <div class="flex items-center gap-2 py-1 text-xs text-[#dbdee1]">
+            <div class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-bold text-white" style="background-color: ${m.color}">
+              ${m.name.charAt(0).toUpperCase()}
+            </div>
+            <span class="truncate">${escapeHtml(m.name)}</span>
+          </div>
+        `
+        )
+        .join("");
+    }
+
+    // ==========================================
+    // 7. MODALS, INVITE LINKS & UTILITIES
+    // ==========================================
+    function openConnectModal() {
+      document.getElementById("connect-modal").classList.remove("hidden");
+      document.getElementById("remote-peer-input").focus();
+    }
+    function closeConnectModal() {
+      document.getElementById("connect-modal").classList.add("hidden");
+    }
+
+    function openProfileModal() {
+      document.getElementById("username-input").value = myProfile.name;
+      selectedTempColor = myProfile.color;
+      document.getElementById("profile-modal").classList.remove("hidden");
+    }
+    function closeProfileModal() {
+      document.getElementById("profile-modal").classList.add("hidden");
+    }
+
+    function selectColor(hex) {
+      selectedTempColor = hex;
+      document.querySelectorAll("#color-picker button").forEach((btn) => {
+        btn.classList.remove("ring-2", "ring-white");
+        if (btn.getAttribute("onclick").includes(hex)) {
+          btn.classList.add("ring-2", "ring-white");
+        }
+      });
+    }
+
+    function saveProfile() {
+      const newName = document.getElementById("username-input").value.trim();
+      if (newName) {
+        myProfile.name = newName;
+        myProfile.color = selectedTempColor;
+        localStorage.setItem("drocsid_name", myProfile.name);
+        localStorage.setItem("drocsid_color", myProfile.color);
+        renderMyProfile();
+        broadcast({ type: "profile-update", profile: myProfile });
+        showToast("Profile saved!");
+      }
+      closeProfileModal();
+    }
+
+    function toggleEmojiMenu() {
+      document.getElementById("emoji-menu").classList.toggle("hidden");
+    }
+
+    function insertEmoji(emoji) {
+      chatInput.value += emoji;
+      chatInput.focus();
+      document.getElementById("emoji-menu").classList.add("hidden");
+    }
+
+    function toggleMemberSidebar() {
+      const sb = document.getElementById("members-sidebar");
+      sb.classList.toggle("hidden");
+      sb.classList.toggle("flex");
+    }
+
+    function copyMyId() {
+      if (!myProfile.id) return showToast("Still connecting to PeerJS server...");
+      navigator.clipboard.writeText(myProfile.id);
+      showToast("Permanent Peer ID copied!");
+    }
+
+    function copyInviteLink() {
+      if (!myProfile.id) return showToast("Still connecting to PeerJS server...");
+      const baseUrl = window.location.origin + window.location.pathname;
+      const inviteUrl = `${baseUrl}?join=${encodeURIComponent(myProfile.id)}`;
+      navigator.clipboard.writeText(inviteUrl);
+      showToast("One-click invite link copied!");
+    }
+
+    function showToast(message) {
+      const toast = document.getElementById("toast");
+      toast.textContent = message;
+      toast.classList.remove("opacity-0");
+      setTimeout(() => toast.classList.add("opacity-0"), 2800);
+    }
+
+    function escapeHtml(str) {
+      const div = document.createElement("div");
+      div.textContent = str;
+      return div.innerHTML;
+    }
+  </script>
+</body>
+</html>
